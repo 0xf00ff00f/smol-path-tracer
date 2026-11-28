@@ -14,7 +14,14 @@ int main()
 
     const std::vector<gpu::PhysDevice> physDevices = instance.physDevices();
     for (const auto &physDevice : physDevices) {
-        std::println("Device: {} ({})", physDevice.name(), physDevice.type());
+        std::println("Device:");
+        const auto apiVersion = physDevice.apiVersion();
+        std::println("  Name: {}", physDevice.name());
+        std::println("  Type: {}", physDevice.type());
+        std::println("  API version: {}.{}.{}", apiVersion.major, apiVersion.minor, apiVersion.patch);
+        std::println("  maxPushConstantsSize: {}", physDevice.maxPushConstantsSize());
+        std::println("  maxUniformBufferRange: {}", physDevice.maxUniformBufferRange());
+        std::println("  maxStorageBufferRange: {}", physDevice.maxStorageBufferRange());
 
         gpu::Device device = physDevice.createDevice();
 

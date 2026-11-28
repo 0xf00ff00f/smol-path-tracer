@@ -115,13 +115,23 @@ public:
         CPU = VkPhysicalDeviceType::VK_PHYSICAL_DEVICE_TYPE_CPU,
     };
 
+    struct APIVersion {
+        uint32_t major;
+        uint32_t minor;
+        uint32_t patch;
+    };
+
     PhysDevice() = default;
     explicit PhysDevice(VkPhysicalDevice physDevice);
 
     operator VkPhysicalDevice() const { return m_physDevice; }
 
+    APIVersion apiVersion() const;
     Type type() const;
     std::string name() const;
+    uint32_t maxPushConstantsSize() const;
+    uint32_t maxUniformBufferRange() const;
+    uint32_t maxStorageBufferRange() const;
 
     std::optional<uint32_t> computeQueueFamilyIndex() const;
 
@@ -386,6 +396,14 @@ PhysDevice::PhysDevice(VkPhysicalDevice physDevice)
 {
 }
 
+PhysDevice::APIVersion PhysDevice::apiVersion() const
+{
+    VkPhysicalDeviceProperties properties = {};
+    vkGetPhysicalDeviceProperties(m_physDevice, &properties);
+    const auto version = properties.apiVersion;
+    return { VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version), VK_API_VERSION_PATCH(version) };
+}
+
 PhysDevice::Type PhysDevice::type() const
 {
     VkPhysicalDeviceProperties properties = { };
@@ -398,6 +416,27 @@ std::string PhysDevice::name() const
     VkPhysicalDeviceProperties properties = { };
     vkGetPhysicalDeviceProperties(m_physDevice, &properties);
     return properties.deviceName;
+}
+
+uint32_t PhysDevice::maxPushConstantsSize() const
+{
+    VkPhysicalDeviceProperties properties = {};
+    vkGetPhysicalDeviceProperties(m_physDevice, &properties);
+    return properties.limits.maxPushConstantsSize;
+}
+
+uint32_t PhysDevice::maxUniformBufferRange() const
+{
+    VkPhysicalDeviceProperties properties = {};
+    vkGetPhysicalDeviceProperties(m_physDevice, &properties);
+    return properties.limits.maxUniformBufferRange;
+}
+
+uint32_t PhysDevice::maxStorageBufferRange() const
+{
+    VkPhysicalDeviceProperties properties = {};
+    vkGetPhysicalDeviceProperties(m_physDevice, &properties);
+    return properties.limits.maxStorageBufferRange;
 }
 
 std::optional<uint32_t> PhysDevice::computeQueueFamilyIndex() const
