@@ -206,6 +206,8 @@ public:
     VkDeviceSize sizeBytes() const { return m_sizeBytes; }
     BufferUsage usage() const { return m_usage; }
 
+    VkDeviceAddress deviceAddress() const;
+
     std::span<std::byte> mapBytes(VkDeviceSize offset, VkDeviceSize sizeBytes) const;
     std::span<std::byte> mapBytes() const;
     void unmap() const;
@@ -544,13 +546,17 @@ void Device::create()
     }
 #endif
 
-    VkPhysicalDeviceFeatures deviceFeatures = { };
+    VkPhysicalDeviceVulkan12Features vk12Features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        .bufferDeviceAddress = m_physDevice.bufferDeviceAddress() ? VK_TRUE : VK_FALSE
+    };
 
     VkDeviceCreateInfo createInfo = {
         .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+        .pNext = &vk12Features,
         .queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size()),
         .pQueueCreateInfos = queueCreateInfos.data(),
-        .pEnabledFeatures = &deviceFeatures
+        .pEnabledFeatures = nullptr,
     };
 
     checkedVkCall(vkCreateDevice, m_physDevice, &createInfo, nullptr, &m_device);
@@ -639,10 +645,17 @@ VkBufferUsageFlagBits toBufferUsageFlagBits(BufferUsage usage)
 
 void Buffer::create()
 {
+    const bool bufferDeviceAddress = m_device->physDevice().bufferDeviceAddress();
+
+    VkBufferUsageFlags usageFlags = toBufferUsageFlagBits(m_usage);
+    if (bufferDeviceAddress) {
+        usageFlags |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+    }
+
     VkBufferCreateInfo createInfo = {
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
         .size = m_sizeBytes,
-        .usage = toBufferUsageFlagBits(m_usage),
+        .usage = usageFlags,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE
     };
     checkedVkCall(vkCreateBuffer, *m_device, &createInfo, nullptr, &m_buffer);
@@ -666,14 +679,34 @@ void Buffer::create()
     }();
 
     if (memoryTypeIndex.has_value()) {
+        VkMemoryAllocateFlags allocateFlags = 0;
+        if (bufferDeviceAddress) {
+            allocateFlags |= VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+        }
+
+        VkMemoryAllocateFlagsInfo allocateFlagsInfo = {
+            .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO,
+            .flags = allocateFlags
+        };
+
         VkMemoryAllocateInfo allocateInfo = {
             .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+            .pNext = &allocateFlagsInfo,
             .allocationSize = memoryRequirements.size,
             .memoryTypeIndex = *memoryTypeIndex
         };
         checkedVkCall(vkAllocateMemory, *m_device, &allocateInfo, nullptr, &m_memory);
         checkedVkCall(vkBindBufferMemory, *m_device, m_buffer, m_memory, 0);
     }
+}
+
+VkDeviceAddress Buffer::deviceAddress() const
+{
+    VkBufferDeviceAddressInfo addressInfo = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
+        .buffer = m_buffer
+    };
+    return vkGetBufferDeviceAddress(*m_device, &addressInfo);
 }
 
 std::span<std::byte> Buffer::mapBytes(VkDeviceSize offset, VkDeviceSize size) const

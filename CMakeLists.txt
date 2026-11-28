@@ -51,7 +51,7 @@ macro(AddDemo)
     set(SHADER_BINARY ${CMAKE_BINARY_DIR}/${SHADER}.spv)
     add_custom_command(
       OUTPUT ${SHADER_BINARY}
-      COMMAND ${GLSLANG_VALIDATOR} -gVS -V ${CMAKE_SOURCE_DIR}/${SHADER} -o
+      COMMAND ${GLSLANG_VALIDATOR} -gVS -V --target-env vulkan1.2 ${CMAKE_SOURCE_DIR}/${SHADER} -o
               ${SHADER_BINARY}
       DEPENDS ${PROJECT_SOURCE_DIR}/${SHADER})
     list(APPEND ${DEMO_NAME}_SHADER_BINARIES ${SHADER_BINARY})
@@ -62,5 +62,6 @@ macro(AddDemo)
 endmacro()
 
 AddDemo(NAME simple SOURCES simple.cpp SHADERS simple.comp)
+AddDemo(NAME devaddr SOURCES devaddr.cpp SHADERS devaddr.comp)
 AddDemo(NAME raycast SOURCES raycast.cpp SHADERS raycast.comp)
 AddDemo(NAME pathtrace SOURCES pathtrace.cpp SHADERS pathtrace.comp)
