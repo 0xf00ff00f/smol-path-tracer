@@ -1,12 +1,12 @@
-#include <cassert>
-#include <print>
-#include <numeric>
-
 import gpu;
 
 #ifdef USE_RENDERDOC
 import renderdoc;
 #endif
+
+#include <cassert>
+#include <print>
+#include <numeric>
 
 int main()
 {
@@ -14,10 +14,9 @@ int main()
 
     const std::vector<gpu::PhysDevice> physDevices = instance.physDevices();
     for (const auto &physDevice : physDevices) {
-        std::println("Device:");
-        const auto apiVersion = physDevice.apiVersion();
-        std::println("  Name: {}", physDevice.name());
+        std::println("Device: {}", physDevice.name());
         std::println("  Type: {}", physDevice.type());
+        const auto apiVersion = physDevice.apiVersion();
         std::println("  API version: {}.{}.{}", apiVersion.major, apiVersion.minor, apiVersion.patch);
         std::println("  maxPushConstantsSize: {}", physDevice.maxPushConstantsSize());
         std::println("  maxUniformBufferRange: {}", physDevice.maxUniformBufferRange());
