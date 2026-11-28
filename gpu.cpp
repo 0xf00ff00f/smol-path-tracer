@@ -132,6 +132,7 @@ public:
     uint32_t maxPushConstantsSize() const;
     uint32_t maxUniformBufferRange() const;
     uint32_t maxStorageBufferRange() const;
+    bool bufferDeviceAddress() const;
 
     std::optional<uint32_t> computeQueueFamilyIndex() const;
 
@@ -365,7 +366,7 @@ void Instance::create()
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
         .pApplicationName = "Compute shader test",
         .applicationVersion = 0,
-        .apiVersion = VK_API_VERSION_1_0
+        .apiVersion = VK_API_VERSION_1_2
     };
 
     VkInstanceCreateInfo createInfo = {
@@ -437,6 +438,22 @@ uint32_t PhysDevice::maxStorageBufferRange() const
     VkPhysicalDeviceProperties properties = {};
     vkGetPhysicalDeviceProperties(m_physDevice, &properties);
     return properties.limits.maxStorageBufferRange;
+}
+
+bool PhysDevice::bufferDeviceAddress() const
+{
+    VkPhysicalDeviceVulkan12Features vk12Features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES
+    };
+
+    VkPhysicalDeviceFeatures2 features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+        .pNext = &vk12Features
+    };
+
+    vkGetPhysicalDeviceFeatures2(m_physDevice, &features);
+
+    return vk12Features.bufferDeviceAddress == VK_TRUE;
 }
 
 std::optional<uint32_t> PhysDevice::computeQueueFamilyIndex() const

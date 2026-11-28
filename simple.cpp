@@ -22,6 +22,7 @@ int main()
         std::println("  maxPushConstantsSize: {}", physDevice.maxPushConstantsSize());
         std::println("  maxUniformBufferRange: {}", physDevice.maxUniformBufferRange());
         std::println("  maxStorageBufferRange: {}", physDevice.maxStorageBufferRange());
+        std::println("  bufferDeviceAddress: {}", physDevice.bufferDeviceAddress());
 
         gpu::Device device = physDevice.createDevice();
 
