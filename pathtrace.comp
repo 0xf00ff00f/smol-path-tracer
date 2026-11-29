@@ -27,6 +27,9 @@ struct BVHNode {
     vec3 boxMax;
 };
 
+// TODO: don't need to store left/right indices, need just the skip index.
+// because of the way the tree is flattened can simply increment nodeIndex when traversing.
+
 struct Camera {
     vec3 position;
     vec3 target;
@@ -37,11 +40,12 @@ struct Camera {
 
 layout(push_constant) uniform PushConstants
 {
-    uint iTriangleCount;
-    uint iFrame;
-    ivec2 iResolution;
+    uint triangleCount;
+    uint treeNodeCount;
+    uint frame;
+    ivec2 resolution;
     Camera camera;
-};
+} pc;
 
 layout(std430, binding = 0) buffer MeshBuffer
 {
@@ -115,7 +119,7 @@ bool rayMeshIntersection(out float out_t, out Triangle out_tri, vec3 origin, vec
     // Find the nearest intersection across all triangles
     out_t = 1.0e38;
 #ifndef USE_BVH_TREE
-    for (int i = 0; i != iTriangleCount; ++i) {
+    for (int i = 0; i != pc.triangleCount; ++i) {
         float t;
         if (rayTriangleIntersection(t, origin, direction, tris[i]) && t < out_t) {
             out_t = t;
@@ -123,8 +127,8 @@ bool rayMeshIntersection(out float out_t, out Triangle out_tri, vec3 origin, vec
         }
     }
 #else
-    int nodeIndex = 0;
-    while (nodeIndex != -1) {
+    uint nodeIndex = 0;
+    while (nodeIndex < pc.treeNodeCount) {
         BVHNode node = treeNodes[nodeIndex];
 
         float t;
@@ -140,10 +144,9 @@ bool rayMeshIntersection(out float out_t, out Triangle out_tri, vec3 origin, vec
                 out_t = t;
                 out_tri = tris[node.triangleIndex];
             }
-            nodeIndex = node.skipRopeIndex;
-        } else {
-            nodeIndex = node.leftIndex;
         }
+
+        ++nodeIndex;
     }
 #endif
     return out_t < 1.0e38;
@@ -224,18 +227,18 @@ vec3 getRayRadiance(vec3 origin, vec3 direction, inout uvec2 seed) {
 
 vec4 mainImage(in vec2 pixelCoord) {
     // Use a different seed for each pixel and each frame
-    uvec2 seed = uvec2(pixelCoord) ^ uvec2(iFrame << 16);
+    uvec2 seed = uvec2(pixelCoord) ^ uvec2(pc.frame << 16);
 
-    vec2 uv = (2.0 * (pixelCoord + getRandomNumbers(seed)) - vec2(iResolution)) / float(iResolution.y);
+    vec2 uv = (2.0 * (pixelCoord + getRandomNumbers(seed)) - vec2(pc.resolution)) / float(pc.resolution.y);
 
-    mat3 invCamera = setCamera(camera.position, camera.target, camera.roll);
-    vec3 rayDirection = invCamera * normalize(vec3(uv, camera.focalLength));
+    mat3 invCamera = setCamera(pc.camera.position, pc.camera.target, pc.camera.roll);
+    vec3 rayDirection = invCamera * normalize(vec3(uv, pc.camera.focalLength));
 
     // Perform path tracing with SAMPLE_COUNT paths
     vec4 color;
     color.rgb = vec3(0.0);
     for (int i = 0; i < SAMPLE_COUNT; ++i)
-        color.rgb += getRayRadiance(camera.position, rayDirection, seed);
+        color.rgb += getRayRadiance(pc.camera.position, rayDirection, seed);
     color.rgb /= float(SAMPLE_COUNT);
     color.a = 1.0;
     return color;
@@ -245,11 +248,11 @@ void main()
 {
     uint x = gl_GlobalInvocationID.x;
     uint y = gl_GlobalInvocationID.y;
-    if (x >= iResolution.x || y >= iResolution.y)
+    if (x >= pc.resolution.x || y >= pc.resolution.y)
         return;
-    vec4 color = mainImage(vec2(float(x), float(iResolution.y - 1 - y)));
-    vec4 prevColor = prevImage.pixels[y * iResolution.x + x];
-    float weight = 1.0 / float(iFrame + 1);
+    vec4 color = mainImage(vec2(float(x), float(pc.resolution.y - 1 - y)));
+    vec4 prevColor = prevImage.pixels[y * pc.resolution.x + x];
+    float weight = 1.0 / float(pc.frame + 1);
     color.rgb = mix(prevColor.rgb, color.rgb, weight);
-    curImage.pixels[y * iResolution.x + x] = vec4(color.rgb, 1.0);
+    curImage.pixels[y * pc.resolution.x + x] = vec4(color.rgb, 1.0);
 }

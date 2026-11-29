@@ -17,7 +17,7 @@ struct BVHNode {
     int32_t triangleIndex;  // -1 if internal node
     int32_t leftIndex;      // -1 if null
     int32_t rightIndex;     // -1 if null (shouldn't even need this)
-    int32_t skipRopeIndex;  // -1 if null
+    int32_t skipRopeIndex;
     Vec3 boxMin;
     Vec3 boxMax;
 };
@@ -53,7 +53,7 @@ BVHTreeBuilder::build()
     std::ranges::iota(indices, 0);
     m_tree.clear();
     buildImpl(indices);
-    initializeSkipRopes(0, -1);
+    initializeSkipRopes(0, m_tree.size());
 
     const auto isSane = [this] {
         std::vector<std::size_t> stack;
@@ -75,11 +75,13 @@ BVHTreeBuilder::build()
                 assert(node.triangleIndex >= 0 && node.triangleIndex < m_triangles.size());
                 assert(!visitedTriangles[node.triangleIndex]);
                 visitedTriangles[node.triangleIndex] = true;
+                assert(node.skipRopeIndex == m_tree.size() || node.skipRopeIndex == curIndex + 1);
             } else {
                 assert(node.leftIndex > 0);
                 stack.push_back(node.leftIndex);
                 assert(node.rightIndex > 0);
                 stack.push_back(node.rightIndex);
+                assert(node.leftIndex == curIndex + 1);
             }
         }
         return visited == m_tree.size() && triangles == m_triangles.size() && std::ranges::all_of(visitedTriangles, [](bool b) { return b; });
@@ -197,10 +199,13 @@ private:
 
     struct PushConstants {
         uint32_t triangleCount;
+        uint32_t treeNodeCount;
         uint32_t frameIndex;
-        std::array<uint32_t, 2> resolution;
-        Camera camera;
+        alignas(16) std::array<uint32_t, 2> resolution;
+        alignas(16) Camera camera;
     };
+    static_assert(offsetof(PushConstants, resolution) == 16);
+    static_assert(offsetof(PushConstants, camera) == 32);
 
     gpu::Instance m_instance;
     gpu::Device m_device;
@@ -309,6 +314,7 @@ std::vector<Color> PathTracer::render(std::size_t passes)
     }
 
     m_pushConstants.triangleCount = m_mesh.size();
+    m_pushConstants.treeNodeCount = m_bvhTree.size();
     m_pushConstants.resolution = { static_cast<uint32_t>(m_width), static_cast<uint32_t>(m_height) };
     m_pushConstants.camera = m_camera;
 
