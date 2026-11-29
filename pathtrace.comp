@@ -19,10 +19,10 @@ struct Triangle {
 };
 
 struct BVHNode {
-    uint triCount;
-    int tris[8];
-    uint leftIndex;
-    uint rightIndex;
+    int triangleIndex;  // -1 if internal node
+    int leftIndex;      // -1 if leaf
+    int rightIndex;     // -1 if leaf
+    int skipRopeIndex;  // -1 if null
     vec3 boxMin;
     vec3 boxMax;
 };
@@ -123,33 +123,26 @@ bool rayMeshIntersection(out float out_t, out Triangle out_tri, vec3 origin, vec
         }
     }
 #else
-    uint stack[20];
-    stack[0] = 0;
-
-    uint stackSize = 1;
-    while (stackSize > 0) {
-        uint nodeIndex = stack[--stackSize];
+    int nodeIndex = 0;
+    while (nodeIndex != -1) {
         BVHNode node = treeNodes[nodeIndex];
 
         float t;
-        if (!intersectAABB(t, origin, direction, node.boxMin, node.boxMax) || t > out_t)
+        if (!intersectAABB(t, origin, direction, node.boxMin, node.boxMax) || t > out_t) {
+            nodeIndex = node.skipRopeIndex;
             continue;
+        }
 
-        if (node.triCount > 0) {
+        if (node.triangleIndex != -1) {
             // leaf node
-            for (uint i = 0; i < node.tris.length(); i++) {
-                int triIndex = node.tris[i];
-                if (triIndex == -1)
-                    break;
-                float t;
-                if (rayTriangleIntersection(t, origin, direction, tris[triIndex]) && t < out_t) {
-                    out_t = t;
-                    out_tri = tris[triIndex];
-                }
+            float t;
+            if (rayTriangleIntersection(t, origin, direction, tris[node.triangleIndex]) && t < out_t) {
+                out_t = t;
+                out_tri = tris[node.triangleIndex];
             }
+            nodeIndex = node.skipRopeIndex;
         } else {
-            stack[stackSize++] = node.leftIndex;
-            stack[stackSize++] = node.rightIndex;
+            nodeIndex = node.leftIndex;
         }
     }
 #endif

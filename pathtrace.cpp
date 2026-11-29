@@ -14,21 +14,19 @@ import renderdoc;
 #include <unistd.h>
 
 struct BVHNode {
-    static constexpr auto kMaxLeafTriangles = 8;
-
-    uint32_t triangleCount; //  0 if internal node
-    std::array<int32_t, kMaxLeafTriangles> triangles;
-    uint32_t leftIndex;
-    uint32_t rightIndex;
+    int32_t triangleIndex;  // -1 if internal node
+    int32_t leftIndex;      // -1 if null
+    int32_t rightIndex;     // -1 if null (shouldn't even need this)
+    int32_t skipRopeIndex;  // -1 if null
     Vec3 boxMin;
     Vec3 boxMax;
 };
-static_assert(offsetof(BVHNode, triangles) == 4);
-static_assert(offsetof(BVHNode, leftIndex) == 36);
-static_assert(offsetof(BVHNode, rightIndex) == 40);
-static_assert(offsetof(BVHNode, boxMin) == 48);
-static_assert(offsetof(BVHNode, boxMax) == 64);
-static_assert(sizeof(BVHNode) == 80);
+static_assert(offsetof(BVHNode, leftIndex) == 4);
+static_assert(offsetof(BVHNode, rightIndex) == 8);
+static_assert(offsetof(BVHNode, skipRopeIndex) == 12);
+static_assert(offsetof(BVHNode, boxMin) == 16);
+static_assert(offsetof(BVHNode, boxMax) == 32);
+static_assert(sizeof(BVHNode) == 48);
 
 class BVHTreeBuilder
 {
@@ -41,7 +39,8 @@ public:
     std::vector<BVHNode> build();
 
 private:
-    std::size_t buildImpl(std::span<std::size_t> indices);
+    std::size_t buildImpl(std::span<std::size_t> triangleIndices);
+    void initializeSkipRopes(std::size_t index, std::size_t nextIndex);
 
     std::span<const Triangle> m_triangles;
     std::vector<BVHNode> m_tree;
@@ -54,6 +53,7 @@ BVHTreeBuilder::build()
     std::ranges::iota(indices, 0);
     m_tree.clear();
     buildImpl(indices);
+    initializeSkipRopes(0, -1);
 
     const auto isSane = [this] {
         std::vector<std::size_t> stack;
@@ -67,16 +67,14 @@ BVHTreeBuilder::build()
             ++visited;
             assert(curIndex < m_tree.size());
             const auto &node = m_tree[curIndex];
-            if (node.triangleCount > 0) {
+            if (node.triangleIndex != -1) {
                 // leaf
-                triangles += node.triangleCount;
-                for (auto triangleIndex : node.triangles) {
-                    if (triangleIndex != -1) {
-                        assert(triangleIndex >= 0 && triangleIndex < m_triangles.size());
-                        assert(!visitedTriangles[triangleIndex]);
-                        visitedTriangles[triangleIndex] = true;
-                    }
-                }
+                assert(node.leftIndex == -1);
+                assert(node.rightIndex == -1);
+                ++triangles;
+                assert(node.triangleIndex >= 0 && node.triangleIndex < m_triangles.size());
+                assert(!visitedTriangles[node.triangleIndex]);
+                visitedTriangles[node.triangleIndex] = true;
             } else {
                 assert(node.leftIndex > 0);
                 stack.push_back(node.leftIndex);
@@ -92,9 +90,9 @@ BVHTreeBuilder::build()
 }
 
 std::size_t
-BVHTreeBuilder::buildImpl(std::span<std::size_t> indices)
+BVHTreeBuilder::buildImpl(std::span<std::size_t> triangleIndices)
 {
-    assert(!indices.empty());
+    assert(!triangleIndices.empty());
 
     auto nodeIndex = m_tree.size();
     m_tree.resize(m_tree.size() + 1);
@@ -107,7 +105,7 @@ BVHTreeBuilder::buildImpl(std::span<std::size_t> indices)
     auto &boxMax = node.boxMax;
     boxMax = Vec3(std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest());
 
-    for (const std::size_t index : indices) {
+    for (const std::size_t index : triangleIndices) {
         const auto &triangle = m_triangles[index];
         for (const auto &v : triangle.positions) {
             boxMin = min(boxMin, v);
@@ -115,15 +113,16 @@ BVHTreeBuilder::buildImpl(std::span<std::size_t> indices)
         }
     }
 
-    node.triangleCount = 0;
-    node.triangles.fill(-1);
+    if (triangleIndices.size() == 1) {
+        // leaf
 
-    if (indices.size() <= BVHNode::kMaxLeafTriangles) {
-        node.triangleCount = indices.size();
-        std::ranges::copy(indices, node.triangles.begin());
-        node.leftIndex = node.rightIndex = 0;
-        std::println("BVH tree leaf: {} triangles, box: {},{},{} -> {},{},{}", indices.size(), boxMin.x, boxMin.y, boxMin.z, boxMax.x, boxMax.y, boxMax.z);
+        node.triangleIndex = triangleIndices.front();
+        node.leftIndex = node.rightIndex = -1;
     } else {
+        // internal node
+
+        node.triangleIndex = -1;
+
         Vec3 extent = boxMax - boxMin;
 
         std::size_t splitAxis = 0;
@@ -133,20 +132,31 @@ BVHTreeBuilder::buildImpl(std::span<std::size_t> indices)
             splitAxis = 2;
 
         // sort centroids along longest axis, split at median index
-        std::ranges::sort(indices, [this, splitAxis](std::size_t a, std::size_t b) {
+        std::ranges::sort(triangleIndices, [this, splitAxis](std::size_t a, std::size_t b) {
             const auto centroidA = m_triangles[a].centroid();
             const auto centroidB = m_triangles[b].centroid();
             return centroidA[splitAxis] < centroidB[splitAxis];
         });
 
-        auto splitIt = std::next(indices.begin(), indices.size() / 2);
-        node.leftIndex = buildImpl({ indices.begin(), splitIt });
-        node.rightIndex = buildImpl({ splitIt, indices.end() });
+        auto splitIt = std::next(triangleIndices.begin(), triangleIndices.size() / 2);
+        node.leftIndex = buildImpl({ triangleIndices.begin(), splitIt });
+        node.rightIndex = buildImpl({ splitIt, triangleIndices.end() });
     }
 
     m_tree[nodeIndex] = node;
 
     return nodeIndex;
+}
+
+void BVHTreeBuilder::initializeSkipRopes(std::size_t index, std::size_t nextIndex)
+{
+    auto &node = m_tree[index];
+    node.skipRopeIndex = nextIndex;
+    if (node.triangleIndex == -1) {
+        // internal node
+        initializeSkipRopes(node.leftIndex, node.rightIndex);
+        initializeSkipRopes(node.rightIndex, nextIndex);
+    }
 }
 
 struct Color {
