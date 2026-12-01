@@ -22,7 +22,7 @@ struct BVHNode {
     int triangleIndex;  // -1 if internal node
     int leftIndex;      // -1 if leaf
     int rightIndex;     // -1 if leaf
-    int skipRopeIndex;  // -1 if null
+    int skipRopeIndex;
     vec3 boxMin;
     vec3 boxMax;
 };
