@@ -216,7 +216,7 @@ vec3 getRayRadiance(vec3 origin, vec3 direction, inout uvec2 seed) {
             direction = normalize(tri.normal + sampleSphere(getRandomNumbers(seed)));
             throughput_weight *= tri.color;
 #endif
-            origin += 1e-5 * direction; // nudge it a bit to fix acne
+            origin += 1e-5 * tri.normal; // nudge it a bit to fix acne
         }
         else
             break;
