@@ -1,22 +1,24 @@
-import gpu;
-import mesh;
+module;
+
+#include <algorithm>
+#include <cassert>
+#include <print>
+#include <numeric>
+
+export module pathtracer;
+
+export import gpu;
+export import vecmath;
+export import mesh;
 
 #ifdef USE_RENDERDOC
 import renderdoc;
 #endif
 
-#include <algorithm>
-#include <cassert>
-#include <print>
-#include <cstdio>
-#include <memory>
-#include <numeric>
-#include <unistd.h>
-
 struct BVHNode {
-    int32_t triangleIndex;  // -1 if internal node
-    int32_t leftIndex;      // -1 if null
-    int32_t rightIndex;     // -1 if null (shouldn't even need this)
+    int32_t triangleIndex; // -1 if internal node
+    int32_t leftIndex; // -1 if null
+    int32_t rightIndex; // -1 if null (shouldn't even need this)
     int32_t skipRopeIndex;
     Vec3 boxMin;
     Vec3 boxMax;
@@ -161,18 +163,18 @@ void BVHTreeBuilder::initializeSkipRopes(std::size_t index, std::size_t nextInde
     }
 }
 
-struct Color {
+export struct Color {
     float r, g, b, a;
 };
 
-struct Camera {
+export struct Camera {
     Vec3 position;
     Vec3 target;
     float roll;
     float focalLength;
 };
 
-class PathTracer
+export class PathTracer
 {
 public:
     PathTracer();
@@ -346,59 +348,4 @@ std::vector<Color> PathTracer::render(std::size_t passes)
     std::vector<Color> image{ pixels.begin(), pixels.end() };
     finalBuffer.unmap();
     return image;
-}
-
-int main(int argc, char *argv[])
-{
-    std::size_t passes = 20;
-    std::size_t width = 640;
-    std::size_t height = 400;
-    std::string outfile{ "output.ppm" };
-
-    const auto usage = [argv] { std::println(stderr, "Usage: {} [-w width] [-h height] [-p passes] [-o outfile] mesh", argv[0]); };
-
-    int opt;
-    while ((opt = getopt(argc, argv, "w:h:p:o:")) != -1) {
-        switch (opt) {
-        case 'w':
-            width = std::stoi(optarg);
-            break;
-        case 'h':
-            height = std::stoi(optarg);
-            break;
-        case 'p':
-            passes = std::stoi(optarg);
-            break;
-        case 'o':
-            outfile = optarg;
-            break;
-        default:
-            usage();
-            return 1;
-        }
-    }
-
-    if (optind >= argc) {
-        usage();
-        return 1;
-    }
-
-    const auto mesh = argv[optind];
-
-    PathTracer pathTracer;
-    pathTracer.setMesh(loadMesh(mesh));
-    pathTracer.setResolution(width, height);
-
-    const auto pixels = pathTracer.render(passes);
-
-    std::unique_ptr<FILE, int (*)(FILE *)> file{ fopen(outfile.c_str(), "wb"), &fclose };
-    std::println(file.get(), "P6");
-    std::println(file.get(), "{} {}", pathTracer.width(), pathTracer.height());
-    std::println(file.get(), "255");
-    for (const auto pixel : pixels) {
-        constexpr auto kGamma = 1.0f / 2.2f;
-        std::fputc(static_cast<int>(std::min(std::powf(pixel.r, kGamma), 1.0f) * 255.0f), file.get());
-        std::fputc(static_cast<int>(std::min(std::powf(pixel.g, kGamma), 1.0f) * 255.0f), file.get());
-        std::fputc(static_cast<int>(std::min(std::powf(pixel.b, kGamma), 1.0f) * 255.0f), file.get());
-    }
 }
