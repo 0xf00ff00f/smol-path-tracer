@@ -210,10 +210,10 @@ private:
     gpu::Instance m_instance;
     gpu::Device m_device;
     gpu::Program m_program;
-    gpu::TypedBuffer<Triangle> m_meshBuffer;
-    gpu::TypedBuffer<BVHNode> m_bvhTreeBuffer;
-    gpu::TypedBuffer<Color> m_imageBuffer0;
-    gpu::TypedBuffer<Color> m_imageBuffer1;
+    gpu::ArrayBuffer<Triangle> m_meshBuffer;
+    gpu::ArrayBuffer<BVHNode> m_bvhTreeBuffer;
+    gpu::ArrayBuffer<Color> m_imageBuffer0;
+    gpu::ArrayBuffer<Color> m_imageBuffer1;
     gpu::Pipeline m_pipeline0;
     gpu::Pipeline m_pipeline1;
     PushConstants m_pushConstants;
@@ -275,14 +275,14 @@ bool PathTracer::createResources()
         return false;
     }
 
-    m_imageBuffer0 = m_device.createTypedBuffer<Color>(m_width * m_height);
-    m_imageBuffer1 = m_device.createTypedBuffer<Color>(m_width * m_height);
+    m_imageBuffer0 = m_device.createArrayBuffer<Color>(m_width * m_height);
+    m_imageBuffer1 = m_device.createArrayBuffer<Color>(m_width * m_height);
 
-    m_meshBuffer = m_device.createTypedBuffer<Triangle>(m_mesh.size());
+    m_meshBuffer = m_device.createArrayBuffer<Triangle>(m_mesh.size());
     std::ranges::copy(m_mesh, m_meshBuffer.map().begin());
     m_meshBuffer.unmap();
 
-    m_bvhTreeBuffer = m_device.createTypedBuffer<BVHNode>(m_bvhTree.size());
+    m_bvhTreeBuffer = m_device.createArrayBuffer<BVHNode>(m_bvhTree.size());
     std::ranges::copy(m_bvhTree, m_bvhTreeBuffer.map().begin());
     m_bvhTreeBuffer.unmap();
 

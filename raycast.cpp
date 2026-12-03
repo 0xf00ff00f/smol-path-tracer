@@ -222,7 +222,7 @@ int main()
 #endif
 
     const auto triangles = meshTriangles();
-    gpu::TypedBuffer<Triangle> meshBuffer = device.createTypedBuffer<Triangle>(triangles.size());
+    auto meshBuffer = device.createArrayBuffer<Triangle>(triangles.size());
     std::ranges::copy(triangles, meshBuffer.map().begin());
     meshBuffer.unmap();
 
@@ -242,7 +242,7 @@ int main()
     struct Color {
         float r, g, b, a;
     };
-    gpu::TypedBuffer<Color> imageBuffer = device.createTypedBuffer<Color>(kWidth * kHeight);
+    auto imageBuffer = device.createArrayBuffer<Color>(kWidth * kHeight);
 
     gpu::Program program = device.createProgram("raycast.comp.spv");
 

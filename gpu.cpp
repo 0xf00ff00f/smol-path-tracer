@@ -83,7 +83,7 @@ class Pipeline;
 
 template<typename T>
     requires std::is_trivially_copyable_v<T>
-class TypedBuffer;
+class ArrayBuffer;
 
 class Instance
 {
@@ -170,9 +170,9 @@ public:
 
     template<typename T>
         requires std::is_trivially_copyable_v<T>
-    TypedBuffer<T> createTypedBuffer(std::size_t size, BufferUsage usage = BufferUsage::Storage) const
+    ArrayBuffer<T> createArrayBuffer(std::size_t size, BufferUsage usage = BufferUsage::Storage) const
     {
-        return TypedBuffer<T>{ this, size, usage };
+        return ArrayBuffer<T>{ this, size, usage };
     }
 
     Program createProgram(std::string_view path) const;
@@ -236,10 +236,10 @@ private:
 
 template<typename T>
     requires std::is_trivially_copyable_v<T>
-class TypedBuffer : public ByteBuffer
+class ArrayBuffer : public ByteBuffer
 {
 public:
-    TypedBuffer() = default;
+    ArrayBuffer() = default;
 
     std::span<T> map() const
     {
@@ -250,7 +250,7 @@ public:
     }
 
 private:
-    explicit TypedBuffer(const Device *device, std::size_t size, BufferUsage usage)
+    explicit ArrayBuffer(const Device *device, std::size_t size, BufferUsage usage)
         : ByteBuffer{ device, size * sizeof(T), usage }
         , m_size{ size }
     {

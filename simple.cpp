@@ -34,8 +34,8 @@ int main()
         };
 
         const std::uint32_t bufferSize = 50;
-        gpu::TypedBuffer<Float140> inBuffer = device.createTypedBuffer<Float140>(bufferSize, gpu::BufferUsage::Uniform);
-        gpu::TypedBuffer<float> outBuffer = device.createTypedBuffer<float>(bufferSize);
+        auto inBuffer = device.createArrayBuffer<Float140>(bufferSize, gpu::BufferUsage::Uniform);
+        auto outBuffer = device.createArrayBuffer<float>(bufferSize);
 
         auto data = inBuffer.map();
         std::iota(data.begin(), data.end(), 1.0f);

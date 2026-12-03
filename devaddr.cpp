@@ -28,8 +28,8 @@ int main()
 #endif
 
         constexpr auto kBufferSize = 50;
-        gpu::TypedBuffer<float> inBuffer = device.createTypedBuffer<float>(kBufferSize);
-        gpu::TypedBuffer<float> outBuffer = device.createTypedBuffer<float>(kBufferSize);
+        auto inBuffer = device.createArrayBuffer<float>(kBufferSize);
+        auto outBuffer = device.createArrayBuffer<float>(kBufferSize);
 
         auto data = inBuffer.map();
         std::iota(data.begin(), data.end(), 1.0f);
