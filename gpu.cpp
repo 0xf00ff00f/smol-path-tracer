@@ -309,7 +309,7 @@ public:
 
     std::string_view path() const { return m_path; }
 
-    Pipeline createPipeline() const;
+    Pipeline createPipeline(std::string_view entryPoint) const;
 
     operator VkShaderModule() const { return m_shaderModule; }
 
@@ -347,7 +347,7 @@ public:
     void dispatch(uint32_t groupCountX = 1, uint32_t groupCountY = 1, uint32_t groupCountZ = 1);
 
 private:
-    explicit Pipeline(const Device *device, const Program *program);
+    explicit Pipeline(const Device *device, const Program *program, std::string_view entryPoint);
     void create();
     void destroy();
 
@@ -361,6 +361,7 @@ private:
     bool m_isDirty{ true };
     const Device *m_device{ nullptr };
     const Program *m_program{ nullptr };
+    std::string m_entryPoint;
     std::vector<BufferBinding> m_bufferBindings;
     std::optional<std::span<const std::byte>> m_pushConstants;
     VkDescriptorSetLayout m_descriptorSetLayout{ VK_NULL_HANDLE };
@@ -807,14 +808,15 @@ void Program::create()
     checkedVkCall(vkCreateShaderModule, *m_device, &createInfo, nullptr, &m_shaderModule);
 }
 
-Pipeline Program::createPipeline() const
+Pipeline Program::createPipeline(std::string_view entryPoint) const
 {
-    return Pipeline{ m_device, this };
+    return Pipeline{ m_device, this, entryPoint };
 }
 
-Pipeline::Pipeline(const Device *device, const Program *program)
+Pipeline::Pipeline(const Device *device, const Program *program, std::string_view entryPoint)
     : m_device{ device }
     , m_program{ program }
+    , m_entryPoint{ entryPoint }
 {
 }
 
@@ -940,7 +942,7 @@ void Pipeline::create()
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
                 .stage = VK_SHADER_STAGE_COMPUTE_BIT,
                 .module = *m_program,
-                .pName = "main" },
+                .pName = m_entryPoint.c_str() },
         .layout = m_pipelineLayout
     };
 

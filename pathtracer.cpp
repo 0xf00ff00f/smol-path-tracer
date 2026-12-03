@@ -287,7 +287,7 @@ bool PathTracer::createResources()
     m_bvhTreeBuffer.unmap();
 
     // image 0 -> 1
-    m_pipeline0 = m_program.createPipeline();
+    m_pipeline0 = m_program.createPipeline("main");
     m_pipeline0.bind(0, m_meshBuffer);
     m_pipeline0.bind(1, m_bvhTreeBuffer);
     m_pipeline0.bind(2, m_imageBuffer0);
@@ -295,7 +295,7 @@ bool PathTracer::createResources()
     m_pipeline0.pushConstants(m_pushConstants);
 
     // image 1 -> 0
-    m_pipeline1 = m_program.createPipeline();
+    m_pipeline1 = m_program.createPipeline("main");
     m_pipeline1.bind(0, m_meshBuffer);
     m_pipeline1.bind(1, m_bvhTreeBuffer);
     m_pipeline1.bind(2, m_imageBuffer1);

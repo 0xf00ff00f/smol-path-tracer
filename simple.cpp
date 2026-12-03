@@ -43,7 +43,7 @@ int main()
 
         gpu::Program program = device.createProgram("simple.comp.spv");
 
-        gpu::Pipeline pipeline = program.createPipeline();
+        gpu::Pipeline pipeline = program.createPipeline("main");
         pipeline.bind(0, inBuffer);
         pipeline.bind(1, outBuffer);
         pipeline.pushConstants(bufferSize);

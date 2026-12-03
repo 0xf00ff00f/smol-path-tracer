@@ -49,7 +49,7 @@ int main()
 
         gpu::Program program = device.createProgram("devaddr.comp.spv");
 
-        gpu::Pipeline pipeline = program.createPipeline();
+        gpu::Pipeline pipeline = program.createPipeline("main");
         pipeline.pushConstants(pushConstants);
 
         constexpr auto kWorkgroupSize = 32;

@@ -246,7 +246,7 @@ int main()
 
     gpu::Program program = device.createProgram("raycast.comp.spv");
 
-    gpu::Pipeline pipeline = program.createPipeline();
+    gpu::Pipeline pipeline = program.createPipeline("main");
     pipeline.bind(0, meshBuffer);
     pipeline.bind(1, imageBuffer);
     pipeline.pushConstants(constants);
