@@ -77,7 +77,7 @@ export namespace gpu {
 
 class PhysDevice;
 class Device;
-class Buffer;
+class ByteBuffer;
 class Program;
 class Pipeline;
 
@@ -166,7 +166,7 @@ public:
     VkQueue queue() const { return m_queue; }
     VkCommandBuffer commandBuffer() const { return m_commandBuffer; }
 
-    Buffer createBuffer(VkDeviceSize size, BufferUsage usage = BufferUsage::Storage) const;
+    ByteBuffer createBuffer(VkDeviceSize size, BufferUsage usage = BufferUsage::Storage) const;
 
     template<typename T>
         requires std::is_trivially_copyable_v<T>
@@ -194,17 +194,17 @@ private:
     friend class PhysDevice;
 };
 
-class Buffer
+class ByteBuffer
 {
 public:
-    Buffer() = default;
-    ~Buffer();
+    ByteBuffer() = default;
+    ~ByteBuffer();
 
-    Buffer(const Buffer &) = delete;
-    Buffer &operator=(const Buffer &) = delete;
+    ByteBuffer(const ByteBuffer &) = delete;
+    ByteBuffer &operator=(const ByteBuffer &) = delete;
 
-    Buffer(Buffer &&);
-    Buffer &operator=(Buffer &&);
+    ByteBuffer(ByteBuffer &&);
+    ByteBuffer &operator=(ByteBuffer &&);
 
     VkDeviceSize sizeBytes() const { return m_sizeBytes; }
     BufferUsage usage() const { return m_usage; }
@@ -220,7 +220,7 @@ public:
     explicit operator bool() const { return m_buffer != VK_NULL_HANDLE; }
 
 protected:
-    explicit Buffer(const Device *device, VkDeviceSize size, BufferUsage usage);
+    explicit ByteBuffer(const Device *device, VkDeviceSize size, BufferUsage usage);
 
 private:
     void create();
@@ -236,7 +236,7 @@ private:
 
 template<typename T>
     requires std::is_trivially_copyable_v<T>
-class TypedBuffer : public Buffer
+class TypedBuffer : public ByteBuffer
 {
 public:
     TypedBuffer() = default;
@@ -251,7 +251,7 @@ public:
 
 private:
     explicit TypedBuffer(const Device *device, std::size_t size, BufferUsage usage)
-        : Buffer{ device, size * sizeof(T), usage }
+        : ByteBuffer{ device, size * sizeof(T), usage }
         , m_size{ size }
     {
     }
@@ -303,7 +303,7 @@ public:
     Pipeline(Pipeline &&);
     Pipeline &operator=(Pipeline &&);
 
-    void bind(uint32_t binding, const Buffer &buffer);
+    void bind(uint32_t binding, const ByteBuffer &buffer);
 
     template<typename T>
         requires std::is_trivially_copyable_v<T>
@@ -584,9 +584,9 @@ void Device::create()
     }
 }
 
-Buffer Device::createBuffer(VkDeviceSize size, BufferUsage usage) const
+ByteBuffer Device::createBuffer(VkDeviceSize size, BufferUsage usage) const
 {
-    return Buffer{ this, size, usage };
+    return ByteBuffer{ this, size, usage };
 }
 
 Program Device::createProgram(std::string_view path) const
@@ -594,7 +594,7 @@ Program Device::createProgram(std::string_view path) const
     return Program{ this, path };
 }
 
-Buffer::Buffer(const Device *device, VkDeviceSize sizeBytes, BufferUsage usage)
+ByteBuffer::ByteBuffer(const Device *device, VkDeviceSize sizeBytes, BufferUsage usage)
     : m_device{ device }
     , m_sizeBytes{ sizeBytes }
     , m_usage{ usage }
@@ -602,7 +602,7 @@ Buffer::Buffer(const Device *device, VkDeviceSize sizeBytes, BufferUsage usage)
     create();
 }
 
-Buffer::~Buffer()
+ByteBuffer::~ByteBuffer()
 {
     if (m_memory != VK_NULL_HANDLE)
         vkFreeMemory(*m_device, m_memory, nullptr);
@@ -611,7 +611,7 @@ Buffer::~Buffer()
         vkDestroyBuffer(*m_device, m_buffer, nullptr);
 }
 
-Buffer::Buffer(Buffer &&other)
+ByteBuffer::ByteBuffer(ByteBuffer &&other)
     : m_device{ std::exchange(other.m_device, nullptr) }
     , m_sizeBytes{ std::exchange(other.m_sizeBytes, 0) }
     , m_buffer{ std::exchange(other.m_buffer, VK_NULL_HANDLE) }
@@ -619,7 +619,7 @@ Buffer::Buffer(Buffer &&other)
 {
 }
 
-Buffer &Buffer::operator=(Buffer &&other)
+ByteBuffer &ByteBuffer::operator=(ByteBuffer &&other)
 {
     if (this != &other) {
         if (m_memory != VK_NULL_HANDLE)
@@ -646,7 +646,7 @@ VkBufferUsageFlagBits toBufferUsageFlagBits(BufferUsage usage)
     }
 }
 
-void Buffer::create()
+void ByteBuffer::create()
 {
     const bool bufferDeviceAddress = m_device->physDevice().bufferDeviceAddress();
 
@@ -703,7 +703,7 @@ void Buffer::create()
     }
 }
 
-VkDeviceAddress Buffer::deviceAddress() const
+VkDeviceAddress ByteBuffer::deviceAddress() const
 {
     VkBufferDeviceAddressInfo addressInfo = {
         .sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
@@ -712,19 +712,19 @@ VkDeviceAddress Buffer::deviceAddress() const
     return vkGetBufferDeviceAddress(*m_device, &addressInfo);
 }
 
-std::span<std::byte> Buffer::mapBytes(VkDeviceSize offset, VkDeviceSize size) const
+std::span<std::byte> ByteBuffer::mapBytes(VkDeviceSize offset, VkDeviceSize size) const
 {
     void *mappedMemory;
     checkedVkCall(vkMapMemory, *m_device, m_memory, offset, size, 0, &mappedMemory);
     return { static_cast<std::byte *>(mappedMemory), size };
 }
 
-std::span<std::byte> Buffer::mapBytes() const
+std::span<std::byte> ByteBuffer::mapBytes() const
 {
     return mapBytes(0, m_sizeBytes);
 }
 
-void Buffer::unmap() const
+void ByteBuffer::unmap() const
 {
     vkUnmapMemory(*m_device, m_memory);
 }
@@ -975,7 +975,7 @@ void Pipeline::pushConstants(const T &constants)
         m_isDirty = true;
 }
 
-void Pipeline::bind(uint32_t binding, const Buffer &buffer)
+void Pipeline::bind(uint32_t binding, const ByteBuffer &buffer)
 {
     const auto alreadyBound = std::ranges::any_of(m_bufferBindings, [binding, &buffer](const BufferBinding &bufferBinding) {
         return bufferBinding.binding == binding && bufferBinding.usage == buffer.usage();
