@@ -229,16 +229,17 @@ vec4 mainImage(in vec2 pixelCoord) {
     // Use a different seed for each pixel and each frame
     uvec2 seed = uvec2(pixelCoord) ^ uvec2(pc.frame << 16);
 
-    vec2 uv = (2.0 * (pixelCoord + getRandomNumbers(seed)) - vec2(pc.resolution)) / float(pc.resolution.y);
-
     mat3 invCamera = setCamera(pc.camera.position, pc.camera.target, pc.camera.roll);
-    vec3 rayDirection = invCamera * normalize(vec3(uv, pc.camera.focalLength));
 
     // Perform path tracing with SAMPLE_COUNT paths
     vec4 color;
     color.rgb = vec3(0.0);
     for (int i = 0; i < SAMPLE_COUNT; ++i)
+    {
+        vec2 uv = (2.0 * (pixelCoord + getRandomNumbers(seed)) - vec2(pc.resolution)) / float(pc.resolution.y);
+        vec3 rayDirection = invCamera * normalize(vec3(uv, pc.camera.focalLength));
         color.rgb += getRayRadiance(pc.camera.position, rayDirection, seed);
+    }
     color.rgb /= float(SAMPLE_COUNT);
     color.a = 1.0;
     return color;
