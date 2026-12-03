@@ -85,6 +85,10 @@ template<typename T>
     requires std::is_trivially_copyable_v<T>
 class ArrayBuffer;
 
+template<typename T>
+    requires std::is_trivially_copyable_v<T>
+class Buffer;
+
 class Instance
 {
 public:
@@ -166,13 +170,20 @@ public:
     VkQueue queue() const { return m_queue; }
     VkCommandBuffer commandBuffer() const { return m_commandBuffer; }
 
-    ByteBuffer createBuffer(VkDeviceSize size, BufferUsage usage = BufferUsage::Storage) const;
+    ByteBuffer createByteBuffer(VkDeviceSize size, BufferUsage usage = BufferUsage::Storage) const;
 
     template<typename T>
         requires std::is_trivially_copyable_v<T>
     ArrayBuffer<T> createArrayBuffer(std::size_t size, BufferUsage usage = BufferUsage::Storage) const
     {
         return ArrayBuffer<T>{ this, size, usage };
+    }
+
+    template<typename T>
+        requires std::is_trivially_copyable_v<T>
+    Buffer<T> createBuffer(BufferUsage usage = BufferUsage::Storage) const
+    {
+        return Buffer<T>{ this, usage };
     }
 
     Program createProgram(std::string_view path) const;
@@ -257,6 +268,30 @@ private:
     }
 
     std::size_t m_size;
+    friend class Device;
+};
+
+template<typename T>
+    requires std::is_trivially_copyable_v<T>
+class Buffer : public ByteBuffer
+{
+public:
+    Buffer() = default;
+
+    T *map() const
+    {
+        const auto bytes = mapBytes();
+        assert(bytes.size() == sizeof(T));
+        assert(reinterpret_cast<std::uintptr_t>(bytes.data()) % alignof(T) == 0);
+        return reinterpret_cast<T *>(bytes.data());
+    }
+
+private:
+    explicit Buffer(const Device *device, BufferUsage usage)
+        : ByteBuffer{ device, sizeof(T), usage }
+    {
+    }
+
     friend class Device;
 };
 
@@ -584,7 +619,7 @@ void Device::create()
     }
 }
 
-ByteBuffer Device::createBuffer(VkDeviceSize size, BufferUsage usage) const
+ByteBuffer Device::createByteBuffer(VkDeviceSize size, BufferUsage usage) const
 {
     return ByteBuffer{ this, size, usage };
 }
