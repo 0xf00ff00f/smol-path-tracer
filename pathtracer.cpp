@@ -6,7 +6,7 @@ module;
 export module pathtracer;
 
 import std;
-export import gpu;
+import gpu;
 export import vecmath;
 export import mesh;
 #ifdef USE_RENDERDOC

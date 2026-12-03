@@ -51,7 +51,7 @@ endif()
 
 add_library(pathtracer)
 target_sources(pathtracer PUBLIC FILE_SET CXX_MODULES FILES pathtracer.cpp)
-target_link_libraries(pathtracer PUBLIC gpu mesh)
+target_link_libraries(pathtracer PUBLIC mesh PRIVATE gpu)
 if(USE_RENDERDOC)
   target_link_libraries(pathtracer PRIVATE renderdoc)
   target_compile_definitions(pathtracer PRIVATE USE_RENDERDOC)
