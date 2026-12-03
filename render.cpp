@@ -1,9 +1,7 @@
+import std;
 import pathtracer;
 
-#include <cstdio>
-#include <memory>
 #include <unistd.h>
-#include <print>
 
 int main(int argc, char *argv[])
 {
@@ -12,7 +10,7 @@ int main(int argc, char *argv[])
     std::size_t height = 400;
     std::string outfile{ "output.ppm" };
 
-    const auto usage = [argv] { std::println(stderr, "Usage: {} [-w width] [-h height] [-p passes] [-o outfile] mesh", argv[0]); };
+    const auto usage = [argv] { std::println(std::cerr, "Usage: {} [-w width] [-h height] [-p passes] [-o outfile] mesh", argv[0]); };
 
     int opt;
     while ((opt = getopt(argc, argv, "w:h:p:o:")) != -1) {
@@ -48,7 +46,7 @@ int main(int argc, char *argv[])
 
     const auto pixels = pathTracer.render(passes);
 
-    std::unique_ptr<FILE, int (*)(FILE *)> file{ fopen(outfile.c_str(), "wb"), &fclose };
+    std::unique_ptr<std::FILE, int (*)(std::FILE *)> file{ std::fopen(outfile.c_str(), "wb"), &std::fclose };
     std::println(file.get(), "P6");
     std::println(file.get(), "{} {}", pathTracer.width(), pathTracer.height());
     std::println(file.get(), "255");

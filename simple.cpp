@@ -1,12 +1,8 @@
+import std;
 import gpu;
-
 #ifdef USE_RENDERDOC
 import renderdoc;
 #endif
-
-#include <cassert>
-#include <print>
-#include <numeric>
 
 int main()
 {
@@ -37,7 +33,7 @@ int main()
             float value;
         };
 
-        const uint32_t bufferSize = 50;
+        const std::uint32_t bufferSize = 50;
         gpu::TypedBuffer<Float140> inBuffer = device.createTypedBuffer<Float140>(bufferSize, gpu::BufferUsage::Uniform);
         gpu::TypedBuffer<float> outBuffer = device.createTypedBuffer<float>(bufferSize);
 

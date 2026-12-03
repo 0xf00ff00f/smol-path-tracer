@@ -1,12 +1,10 @@
+import std;
 import gpu;
-
-#include <cassert>
-#include <print>
-#include <numeric>
-
 #ifdef USE_RENDERDOC
 import renderdoc;
 #endif
+
+#include <cstddef> // for offsetof
 
 int main()
 {
@@ -38,9 +36,9 @@ int main()
         inBuffer.unmap();
 
         struct PushConstants {
-            uint32_t bufferSize;
-            uint64_t inBufferAddr;
-            uint64_t outBufferAddr;
+            std::uint32_t bufferSize;
+            std::uint64_t inBufferAddr;
+            std::uint64_t outBufferAddr;
         } pushConstants = {
             .bufferSize = kBufferSize,
             .inBufferAddr = inBuffer.deviceAddress(),

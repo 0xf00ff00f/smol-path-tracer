@@ -1,5 +1,8 @@
 module;
 
+// TODO: can't import std or we can't use std::meta, figure out why
+
+#include <iostream>
 #include <array>
 #include <algorithm>
 #include <cassert>
@@ -43,7 +46,7 @@ void checkedVkCall(F &&f, Args &&...args)
 {
     const VkResult res = std::invoke(std::forward<F>(f), std::forward<Args>(args)...);
     if (res != VK_SUCCESS) {
-        std::println(stderr, "Failed: {}", res);
+        std::println(std::cerr, "Failed: {}", res);
         std::abort();
     }
 }
@@ -52,7 +55,7 @@ std::vector<uint32_t> readFile(const std::string &path)
 {
     std::unique_ptr<FILE, int (*)(FILE *)> fp{ fopen(path.c_str(), "rb"), &fclose };
     if (fp == nullptr) {
-        std::println(stderr, "Failed to open {}", path);
+        std::println(std::cerr, "Failed to open {}", path);
         return { };
     }
 
@@ -978,7 +981,7 @@ void Pipeline::bind(uint32_t binding, const Buffer &buffer)
         return bufferBinding.binding == binding && bufferBinding.usage == buffer.usage();
     });
     if (alreadyBound) {
-        std::println(stderr, "{} already bound to {}", buffer.usage(), binding);
+        std::println(std::cerr, "{} already bound to {}", buffer.usage(), binding);
     }
     m_bufferBindings.push_back(BufferBinding{
             .binding = binding,

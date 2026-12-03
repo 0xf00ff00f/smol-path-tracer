@@ -1,13 +1,8 @@
+import std;
 import gpu;
-
 #ifdef USE_RENDERDOC
 import renderdoc;
 #endif
-
-#include <cassert>
-#include <print>
-#include <cstdio>
-#include <memory>
 
 struct alignas(16) Vec3 {
     float x, y, z;
@@ -235,12 +230,12 @@ int main()
     constexpr auto kHeight = 400;
 
     struct Constants {
-        uint32_t triangleCount;
-        alignas(8) std::array<uint32_t, 2> resolution;
+        std::uint32_t triangleCount;
+        alignas(8) std::array<std::uint32_t, 2> resolution;
     };
 
     const Constants constants = {
-        .triangleCount = static_cast<uint32_t>(triangles.size()),
+        .triangleCount = static_cast<std::uint32_t>(triangles.size()),
         .resolution = { kWidth, kHeight }
     };
 
@@ -261,7 +256,7 @@ int main()
 
     const auto pixels = imageBuffer.map();
 
-    std::unique_ptr<FILE, int (*)(FILE *)> file{ fopen("output.ppm", "wb"), &fclose };
+    std::unique_ptr<std::FILE, int (*)(std::FILE *)> file{ std::fopen("output.ppm", "wb"), &std::fclose };
     std::println(file.get(), "P6");
     std::println(file.get(), "{} {}", kWidth, kHeight);
     std::println(file.get(), "255");

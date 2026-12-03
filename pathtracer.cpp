@@ -1,25 +1,23 @@
 module;
 
-#include <algorithm>
 #include <cassert>
-#include <print>
-#include <numeric>
+#include <cstddef> // offsetof
 
 export module pathtracer;
 
+import std;
 export import gpu;
 export import vecmath;
 export import mesh;
-
 #ifdef USE_RENDERDOC
 import renderdoc;
 #endif
 
 struct BVHNode {
-    int32_t triangleIndex; // -1 if internal node
-    int32_t leftIndex; // -1 if null
-    int32_t rightIndex; // -1 if null (shouldn't even need this)
-    int32_t skipRopeIndex;
+    std::int32_t triangleIndex; // -1 if internal node
+    std::int32_t leftIndex; // -1 if null
+    std::int32_t rightIndex; // -1 if null (shouldn't even need this)
+    std::int32_t skipRopeIndex;
     Vec3 boxMin;
     Vec3 boxMax;
 };
@@ -200,10 +198,10 @@ private:
     bool createResources();
 
     struct PushConstants {
-        uint32_t triangleCount;
-        uint32_t treeNodeCount;
-        uint32_t frameIndex;
-        alignas(16) std::array<uint32_t, 2> resolution;
+        std::uint32_t triangleCount;
+        std::uint32_t treeNodeCount;
+        std::uint32_t frameIndex;
+        alignas(16) std::array<std::uint32_t, 2> resolution;
         alignas(16) Camera camera;
     };
     static_assert(offsetof(PushConstants, resolution) == 16);
@@ -232,7 +230,7 @@ PathTracer::PathTracer()
 {
     const std::vector<gpu::PhysDevice> physDevices = m_instance.physDevices();
     if (physDevices.empty()) {
-        std::println(stderr, "No Vulkan devices");
+        std::println(std::cerr, "No Vulkan devices");
         std::abort();
     }
 
@@ -273,7 +271,7 @@ void PathTracer::setCamera(const Camera &camera)
 bool PathTracer::createResources()
 {
     if (m_mesh.empty()) {
-        std::println(stderr, "Mesh not set");
+        std::println(std::cerr, "Mesh not set");
         return false;
     }
 
@@ -317,7 +315,7 @@ std::vector<Color> PathTracer::render(std::size_t passes)
 
     m_pushConstants.triangleCount = m_mesh.size();
     m_pushConstants.treeNodeCount = m_bvhTree.size();
-    m_pushConstants.resolution = { static_cast<uint32_t>(m_width), static_cast<uint32_t>(m_height) };
+    m_pushConstants.resolution = { static_cast<std::uint32_t>(m_width), static_cast<std::uint32_t>(m_height) };
     m_pushConstants.camera = m_camera;
 
     std::ranges::fill(m_imageBuffer0.map(), Color{ 0.0f, 0.0f, 0.0f, 0.0f });
