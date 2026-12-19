@@ -13,19 +13,23 @@ export import mesh;
 import renderdoc;
 #endif
 
+struct AABB {
+    Vec3 min;
+    Vec3 max;
+};
+
 struct BVHNode {
     std::int32_t triangleIndex; // -1 if internal node
     std::int32_t leftIndex; // -1 if null
     std::int32_t rightIndex; // -1 if null (shouldn't even need this)
     std::int32_t skipRopeIndex;
-    Vec3 boxMin;
-    Vec3 boxMax;
+    AABB aabb;
 };
 static_assert(offsetof(BVHNode, leftIndex) == 4);
 static_assert(offsetof(BVHNode, rightIndex) == 8);
 static_assert(offsetof(BVHNode, skipRopeIndex) == 12);
-static_assert(offsetof(BVHNode, boxMin) == 16);
-static_assert(offsetof(BVHNode, boxMax) == 32);
+static_assert(offsetof(BVHNode, aabb.min) == 16);
+static_assert(offsetof(BVHNode, aabb.max) == 32);
 static_assert(sizeof(BVHNode) == 48);
 
 class BVHTreeBuilder
@@ -101,10 +105,10 @@ BVHTreeBuilder::buildImpl(std::span<std::size_t> triangleIndices)
 
     BVHNode node;
 
-    auto &boxMin = node.boxMin;
+    auto &boxMin = node.aabb.min;
     boxMin = Vec3(std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max());
 
-    auto &boxMax = node.boxMax;
+    auto &boxMax = node.aabb.max;
     boxMax = Vec3(std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest());
 
     for (const std::size_t index : triangleIndices) {

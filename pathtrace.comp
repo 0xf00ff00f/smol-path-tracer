@@ -11,6 +11,16 @@ layout(local_size_x = WORKGROUP_SIZE, local_size_y = WORKGROUP_SIZE, local_size_
 // code based on the path-tracing workshop at Intel:
 // https://www.intel.com/content/www/us/en/developer/videos/path-tracing-workshop-part-1.html
 
+struct Ray {
+    vec3 origin;
+    vec3 dir;
+};
+
+struct AABB {
+    vec3 min;
+    vec3 max;
+};
+
 struct Triangle {
     vec3 positions[3];
     vec3 normal;
@@ -23,8 +33,7 @@ struct BVHNode {
     int leftIndex;      // -1 if leaf
     int rightIndex;     // -1 if leaf
     int skipRopeIndex;
-    vec3 boxMin;
-    vec3 boxMax;
+    AABB aabb;
 };
 
 // TODO: don't need to store left/right indices, need just the skip index.
@@ -82,20 +91,21 @@ mat3 setCamera(vec3 ro, vec3 ta, float cr) {
 // \param direction The direction vector of the ray (d)
 // \param tri The triangle for which to check an intersection
 // \return true if there is an intersection, false otherwise
-bool rayTriangleIntersection(out float out_t, vec3 origin, vec3 direction, Triangle tri) {
+bool rayTriangleIntersection(out float out_t, Ray ray, Triangle tri) {
     // TODO: Moller-Trumbore should be faster
     vec3 v0 = tri.positions[0];
-    mat3 matrix = mat3(-direction, tri.positions[1] - v0, tri.positions[2] - v0);
-    vec3 solution = inverse(matrix) * (origin - v0);
+    mat3 matrix = mat3(-ray.dir, tri.positions[1] - v0, tri.positions[2] - v0);
+    vec3 solution = inverse(matrix) * (ray.origin - v0);
     out_t = solution.x;
     vec2 barys = solution.yz;
     return out_t >= 0.0 && barys.x >= 0.0 && barys.y >= 0.0 && barys.x + barys.y <= 1.0;
 }
 
-bool intersectAABB(out float out_t, vec3 origin, vec3 direction, vec3 bMin, vec3 bMax)
+bool intersectAABB(out float out_t, Ray ray, AABB aabb)
 {
-    vec3 tMin = (bMin - origin) / direction;
-    vec3 tMax = (bMax - origin) / direction;
+    vec3 invDir = 1.0 / ray.dir;
+    vec3 tMin = (aabb.min - ray.origin) * invDir;
+    vec3 tMax = (aabb.max - ray.origin) * invDir;
 
     vec3 t1 = min(tMin, tMax);
     vec3 t2 = max(tMin, tMax);
@@ -115,13 +125,13 @@ bool intersectAABB(out float out_t, vec3 origin, vec3 direction, vec3 bMin, vec3
 // \param origin The position at which the ray starts (o)
 // \param direction The direction vector of the ray (d)
 // \return true if there is an intersection, false otherwise
-bool rayMeshIntersection(out float out_t, out Triangle out_tri, vec3 origin, vec3 direction) {
+bool rayMeshIntersection(out float out_t, out Triangle out_tri, Ray ray) {
     // Find the nearest intersection across all triangles
     out_t = 1.0e38;
 #ifndef USE_BVH_TREE
     for (int i = 0; i != pc.triangleCount; ++i) {
         float t;
-        if (rayTriangleIntersection(t, origin, direction, tris[i]) && t < out_t) {
+        if (rayTriangleIntersection(t, ray, tris[i]) && t < out_t) {
             out_t = t;
             out_tri = tris[i];
         }
@@ -132,7 +142,7 @@ bool rayMeshIntersection(out float out_t, out Triangle out_tri, vec3 origin, vec
         BVHNode node = treeNodes[nodeIndex];
 
         float t;
-        if (!intersectAABB(t, origin, direction, node.boxMin, node.boxMax) || t > out_t) {
+        if (!intersectAABB(t, ray, node.aabb) || t > out_t) {
             nodeIndex = node.skipRopeIndex;
             continue;
         }
@@ -140,7 +150,7 @@ bool rayMeshIntersection(out float out_t, out Triangle out_tri, vec3 origin, vec
         if (node.triangleIndex != -1) {
             // leaf node
             float t;
-            if (rayTriangleIntersection(t, origin, direction, tris[node.triangleIndex]) && t < out_t) {
+            if (rayTriangleIntersection(t, ray, tris[node.triangleIndex]) && t < out_t) {
                 out_t = t;
                 out_tri = tris[node.triangleIndex];
             }
@@ -199,27 +209,27 @@ vec3 sampleHemisphere(vec2 random_numbers, vec3 normal) {
 // \param seed Needed for getRandomNumbers()
 // \return A noisy estimate of the reflected and emitted radiance at the point
 //         intersected by the ray (i.e. the color) (L_o(x))
-vec3 getRayRadiance(vec3 origin, vec3 direction, inout uvec2 seed) {
+vec3 getRayRadiance(Ray ray, inout uvec2 seed) {
     vec3 radiance = vec3(0.0);
     vec3 throughput_weight = vec3(1.0);
     for (int i = 0; i != MAX_PATH_LENGTH; ++i) {
         float t;
         Triangle tri;
-        if (rayMeshIntersection(t, tri, origin, direction)) {
-            radiance += throughput_weight * tri.emission;
-            origin += t * direction;
-#if 0
-            direction = sampleHemisphere(getRandomNumbers(seed), tri.normal);
-            throughput_weight *= tri.color * 2.0 * dot(tri.normal, direction);
-#else
-            // cosine-weighted sampling
-            direction = normalize(tri.normal + sampleSphere(getRandomNumbers(seed)));
-            throughput_weight *= tri.color;
-#endif
-            origin += 1e-5 * tri.normal; // nudge it a bit to fix acne
-        }
-        else
+        if (!rayMeshIntersection(t, tri, ray)) {
             break;
+        }
+
+        radiance += throughput_weight * tri.emission;
+        ray.origin += t * ray.dir;
+#if 0
+        ray.dir = sampleHemisphere(getRandomNumbers(seed), tri.normal);
+        throughput_weight *= tri.color * 2.0 * dot(tri.normal, ray.dir);
+#else
+        // cosine-weighted sampling
+        ray.dir = normalize(tri.normal + sampleSphere(getRandomNumbers(seed)));
+        throughput_weight *= tri.color;
+#endif
+        ray.origin += 1e-5 * tri.normal; // nudge it a bit to fix acne
     }
     return radiance;
 }
@@ -237,8 +247,10 @@ vec4 mainImage(in vec2 pixelCoord) {
     for (int i = 0; i < SAMPLE_COUNT; ++i)
     {
         vec2 uv = (2.0 * (pixelCoord + getRandomNumbers(seed)) - vec2(pc.resolution)) / float(pc.resolution.y);
-        vec3 rayDirection = invCamera * normalize(vec3(uv, pc.camera.focalLength));
-        color.rgb += getRayRadiance(pc.camera.position, rayDirection, seed);
+        Ray ray;
+        ray.origin = pc.camera.position;
+        ray.dir = invCamera * normalize(vec3(uv, pc.camera.focalLength));
+        color.rgb += getRayRadiance(ray, seed);
     }
     color.rgb /= float(SAMPLE_COUNT);
     color.a = 1.0;
