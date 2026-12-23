@@ -450,7 +450,7 @@ PhysDevice::Type PhysDevice::type() const
 {
     VkPhysicalDeviceProperties properties = { };
     vkGetPhysicalDeviceProperties(m_physDevice, &properties);
-    return static_cast<PhysDevice::Type>(properties.deviceType);
+    return static_cast<Type>(properties.deviceType);
 }
 
 std::string PhysDevice::name() const
